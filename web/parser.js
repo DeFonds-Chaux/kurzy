@@ -57,13 +57,25 @@ const NHL = (() => {
 
   function analyze(text, games, now) {
     const props = parse(text), open = games.filter(g => new Date(g.start) > now), names = [...new Set(props.map(p => p.name))];
-    // zápas uznáme, len keď sú v texte hráči oboch tímov (inak by sa odohraný zápas priradil k ďalšiemu)
-    const both = (g, l) => l.length <= 3 || [g.h, g.a].every(t => l.filter(x => match(x, g.players).some(p => p.t === t)).length >= 2);
+    // Koľko mien sedí na ktorý tím. Hráč sa ráta raz, aj keď tím hrá v najbližších dňoch viackrát.
+    const roster = {}, cnt = {};
+    for (const g of open) for (const t of [g.h, g.a]) roster[t] ||= g.players.filter(p => p.t === t);
+    const all = Object.values(roster).flat(), who = {};
+    for (const x of names) for (const t of new Set(match(x, all).map(p => p.t))) { cnt[t] = (cnt[t] || 0) + 1; (who[t] ||= []).push(x); }
+    const strong = Object.keys(cnt).filter(t => cnt[t] >= 2);
+    // Oba tímy v texte: berieme ich spoločný zápas. Len jeden tím (skopírovaná časť): jeho najbližší zápas.
+    // Dva tímy, ktoré spolu nehrajú, odmietneme (odohraný zápas).
+    const both = (g, l) => {
+      const has = t => (who[t] || []).filter(x => l.includes(x)).length;
+      if (has(g.h) >= 2 && has(g.a) >= 2) return true;
+      const rest = strong.filter(t => has(t) >= 2);
+      return rest.length ? rest.length === 1 && (g.h === rest[0] || g.a === rest[0]) : l.length <= 3 && has(g.h) + has(g.a) > 0;
+    };
     const used = [], rows = [];
     let left = names;
     while (left.length) {
       // zápas, v ktorom spoznáme najviac hráčov; pri zhode ten skorší
-      const c = open.filter(g => !used.includes(g) && both(g, left)).map(g => [g, left.filter(x => match(x, g.players).length).length]).sort((a, b) => b[1] - a[1])[0];
+      const c = open.filter(g => !used.includes(g) && both(g, left)).map(g => [g, left.filter(x => match(x, g.players).length).length]).sort((a, b) => b[1] - a[1] || new Date(a[0].start) - new Date(b[0].start))[0];
       if (!c || !c[1] || (used.length && c[1] < 3)) break;
       const g = c[0]; used.push(g);
       for (const q of props.filter(p => left.includes(p.name))) {
@@ -84,7 +96,7 @@ const NHL = (() => {
       }
       left = left.filter(x => !match(x, g.players).length);
     }
-    return { rows, games: used, missing: used.length ? left : [], parsed: props.length };
+    return { rows, games: used, missing: used.length ? left : [], parsed: props.length, teams: strong };
   }
   return { parse, match, analyze, key };
 })();

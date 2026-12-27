@@ -68,7 +68,7 @@ td small{display:block;color:var(--dim);font-size:13px}td.hit{font-weight:600;co
 </section>
 <section id="s-tipy" hidden><h2 id="sum">Uložené tipy</h2><p class="dim" id="tipmsg">Načítavam…</p><div id="tips"></div></section>
 </main>
-<script src="parser.js"></script>
+<script src="parser.js?v=2"></script>
 <script>{
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const pc=x=>(x>0?'+':'')+(x*100).toFixed(1).replace('.',',')+' %',SK={g:'gól',a:'asistencia',p:'bod',s:'strely'};
@@ -98,7 +98,7 @@ function draw(){
 function run(){
  const txt=$('paste').value,m=$('msg');m.replaceChildren();rows=[];
  if(txt.trim()&&D){const o=NHL.analyze(txt,D.games,new Date());rows=o.rows;
-  const p=el('p','msg');p.textContent=o.rows.length?`${o.games.map(g=>`${g.h} – ${g.a}, ${when(g.start)}`).join(' · ')}. Prečítaných kurzov: ${o.rows.length}.`:o.parsed?'Kurzy som prečítal, ale tieto dva tímy spolu v najbližších dňoch nehrajú, alebo zápas už začal.':'V texte som nenašiel kurzy na hráčov NHL. Skopíruj aj mená, aj oba kurzy.';m.append(p);
+  const p=el('p','msg');p.textContent=o.rows.length?`${o.games.map(g=>`${g.h} – ${g.a}, ${when(g.start)}`).join(' · ')}. Prečítaných kurzov: ${o.rows.length}.`:o.parsed?`Prečítal som ${o.parsed} kurzov, ale nenašiel som k nim zápas (${o.teams.join(', ')||'hráčov nepoznám'}). Buď už začal, alebo ešte nie je v najbližších dňoch.`:'V texte som nenašiel kurzy na hráčov NHL. Skopíruj aj mená, aj oba kurzy.';m.append(p);
   if(o.missing.length)m.append(el('p','dim','Nespárovaní hráči: '+o.missing.join(', ')));
   if(o.rows.length)scan(o)}
  draw()}
@@ -118,7 +118,7 @@ function drawTips(){const done=tips.map(x=>[x,hit(x)]).filter(z=>z[1]===true||z[
  $('sum').textContent=done.length?`Vyšlo ${win} z ${done.length}, pri rovnakých vkladoch ${pc(pl/done.length)}`:'Uložené tipy';const b=$('tips');b.replaceChildren();$('tipmsg').textContent=tips.length?'':'Zatiaľ nič. Tip uložíš tlačidlom pri výsledku.';$('tipmsg').hidden=!!tips.length;
  for(const x of[...tips].sort((a,b)=>a.start<b.start?1:-1)){const c=el('article','card'),t=el('div','top'),l=el('div');l.append(el('b','n',x.name),el('span','dim',` ${x.team}`),el('div','',`${x.label} @ ${(+x.odds).toFixed(2)}`),el('div','dim',`${when(x.start)} · Pinnacle opak nad ${(x.odds/(x.odds-1)).toFixed(2)}`));
   const h=hit(x);t.append(l,el('span','big '+(h===true?'pos':''),h===true?'Vyšlo':h===false?'Nevyšlo':h||pc(x.edge)));const d=el('button','','Odstrániť');d.onclick=async()=>{d.disabled=true;try{await db.doc('tips/'+x.id).delete()}catch(e){d.disabled=false}};c.append(t,d);b.append(c)}}
-$('paste').addEventListener('input',run);$('min').onchange=draw;$('clear').onclick=()=>{$('paste').value='';run();$('paste').focus()};$('mk').onchange=$('game').onchange=()=>sheet();
+$('paste').addEventListener('input',run);$('paste').addEventListener('paste',()=>setTimeout(()=>$('paste').blur(),50));$('min').onchange=draw;$('clear').onclick=()=>{$('paste').value='';run();$('paste').focus()};$('mk').onchange=$('game').onchange=()=>sheet();
 const loaded=fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{const now=Date.now();d.games=d.games.filter(g=>Date.parse(g.start)>now);D=d;
  const old=(now-Date.parse(d.made))/36e5;$('info').textContent=`Odhady z ${when(d.made)}, výsledky po ${new Date(d.last+'T12:00').toLocaleDateString('sk-SK')}. `+(old>36?'Dáta sú staré, treba ich obnoviť!':`Zápasov: ${d.games.length}.`);
  d.games.forEach((g,i)=>{const o=el('option','',`${g.h} – ${g.a}, ${when(g.start)}`);o.value=i;$('game').append(o)});sheet();if($('paste').value)run()}).catch(()=>{$('info').textContent='Odhady sa nepodarilo načítať. Obnov stránku.'});
