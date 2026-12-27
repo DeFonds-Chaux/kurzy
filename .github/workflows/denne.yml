@@ -1,0 +1,38 @@
+name: Denny prepocet
+on:
+  schedule:
+    - cron: "17 13 * * *"   # po zverejneni nocnych zapasov
+    - cron: "47 16 * * *"   # poistka, ak zdroj meska
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: stranka
+  cancel-in-progress: false
+jobs:
+  prepocet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.nasad.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: model/requirements.txt
+      - run: pip install -r model/requirements.txt
+      - run: python priprav.py
+        working-directory: model
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: nasad
+        uses: actions/deploy-pages@v4

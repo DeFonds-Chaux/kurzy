@@ -1,0 +1,6 @@
+*.db
+*.db-*
+__pycache__/
+model/cache_*.parquet
+web/data.json
+web/results.json
