@@ -62,13 +62,13 @@ td small{display:block;color:var(--dim);font-size:13px}td.hit{font-weight:600;co
 #s-tahak #game{flex:1 1 100%}#s-tahak #mk{flex:1 1 100%}
 </style>
 <section id="s-tahak" hidden>
-<div class="row"><select id="game" aria-label="Zápas"></select><select id="mk" aria-label="Trh"><option value="a">Asistencie 0.5</option><option value="g">Góly</option><option value="p">Body</option><option value="s0.5">Strely 0.5</option><option value="s1.5">Strely 1.5</option><option value="s2.5">Strely 2.5</option><option value="s3.5">Strely 3.5</option></select></div>
+<div class="row"><select id="game" aria-label="Zápas"></select><select id="mk" aria-label="Trh"><option value="a">Asistencie 0.5 (starý model)</option><option value="g">Góly (nový model)</option><option value="p">Body (nový model)</option><option value="s0.5">Strely 0.5</option><option value="s1.5">Strely 1.5</option><option value="s2.5">Strely 2.5</option><option value="s3.5">Strely 3.5</option></select></div>
 <p class="dim">Hľadaj na Tipsporte kurz aspoň taký, ako je v modrých stĺpcoch. Vtedy by mal vyjsť surebet, ak Pinnacle ocení hráča ako náš model.</p>
 <table><thead><tr><th>Hráč</th><th>Sezóna</th><th id="h1">Viac od</th><th id="h2">Menej od</th></tr></thead><tbody id="sheet"></tbody></table>
 </section>
 <section id="s-tipy" hidden><h2 id="sum">Uložené tipy</h2><p class="dim" id="tipmsg">Načítavam…</p><div id="tips"></div></section>
 </main>
-<script src="parser.js?v=2"></script>
+<script src="parser.js?v=3"></script>
 <script>{
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const pc=x=>(x>0?'+':'')+(x*100).toFixed(1).replace('.',',')+' %',SK={g:'gól',a:'asistencia',p:'bod',s:'strely'};
@@ -87,17 +87,20 @@ function draw(){
   t.append(l,el('span','big '+(r.care>0?'pos':'neg'),pc(r.edge)));c.append(t);
   const d=el('dl');const add=(a,b)=>{const w=el('div');w.append(el('dt','',a),el('dd','',b));d.append(w)};
   add('Opatrný',pc(r.care));add('Náš fér',(1/r.p).toFixed(2));add('Sezóna',r.tally);add('Pinnacle opak nad',(r.odds/(r.odds-1)).toFixed(2));
-  if(r.k==='a'){add('Starý model',pc(r.eOld));add('Nový model',pc(r.eNew))}
+  add('Model',r.k==='a'&&r.pOld?'starý':'nový');if(r.k==='a'&&r.pOld)add('Nový by dal',pc(r.eNew))
   c.append(d);
   if(r.k==='a'&&r.eOld>=.04&&r.eNew>=.04)c.append(el('p','pos','Zhodujú sa oba modely.'));
-  if(r.k==='a'&&!r.over&&r.pNew>=.55)c.append(el('p','warn','Superhviezda: asistenciu dáva častejšie, než model čaká. „Menej“ radšej vynechaj.'));
+  if(r.k==='a'&&!r.over&&r.pNew>=.55)c.append(el('p','warn','Superhviezda: asistencie dáva častejšie, než starý model čaká. Edge je asi nadhodnotený.'));
   if(!r.last)c.append(el('p','warn','V poslednom zápase tímu nehral, over zostavu.'));
   if(r.edge>=.15)c.append(el('p','warn','Veľmi vysoký edge: over zostavu a zranenia.'));
   const b=el('button','main'),has=tips.some(x=>x.id===tid(r));b.textContent=has?'Uložené':'Uložiť tip';b.disabled=has||!db;b.onclick=()=>save(r,b);c.append(b);box.append(c)}
 }
 // Vložené zápasy sa skladajú do jedného zoznamu, kým sa nezačnú. Novšie kurzy toho istého hráča nahradia staršie.
 const KL='nhl-zoznam';let L=new Map();
-try{L=new Map(JSON.parse(localStorage.getItem(KL))||[])}catch(e){}
+// asistencie počítame starým modelom; prepočíta aj kurzy vložené pred zmenou
+const byOld=r=>{if(r.k!=='a'||!r.pOld)return r;const over=r.pOld*r.o>=(1-r.pOld)*r.u,odds=over?r.o:r.u,sd=z=>over?z:1-z,b=(1/r.o)/(1/r.o+1/r.u),[n,gp]=r.tally.split('/').map(Number);
+ return{...r,over,odds,p:sd(r.pOld),edge:sd(r.pOld)*odds-1,care:(sd(r.pOld)+sd(b))/2*odds-1,eOld:sd(r.pOld)*odds-1,eNew:sd(r.pNew)*odds-1,tally:`${over===r.over?n:gp-n}/${gp}`}};
+try{L=new Map((JSON.parse(localStorage.getItem(KL))||[]).map(([k,r])=>[k,byOld(r)]))}catch(e){}
 function list(){const now=Date.now();for(const[k,r]of L)if(Date.parse(r.start)<=now)L.delete(k);rows=[...L.values()];try{localStorage.setItem(KL,JSON.stringify([...L]))}catch(e){}
  const n={};for(const r of rows)(n[r.match]??={c:0,s:r.start}).c++;
  const b=$('loaded');b.replaceChildren();const e=Object.entries(n).sort((a,b)=>a[1].s<b[1].s?-1:1);
@@ -118,7 +121,7 @@ function sheet(){
  const g=D.games[+$('game').value],mk=$('mk').value,k=mk[0],line=k==='s'?mk.slice(1):'0.5',tb=$('sheet');tb.replaceChildren();if(!g)return;
  $('h1').textContent=k==='g'?'Dá gól od':k==='p'?'Získa bod od':'Viac od';$('h2').textContent=k==='g'?'Nedá gól od':k==='p'?'Nezíska od':'Menej od';
  const need=p=>{const x=1-1.07*(1-p);return x>.04?(1/x).toFixed(2):'–'};
- const L=g.players.map(p=>({p,q:k==='s'?p.s[line]:p[k]})).sort((a,b)=>b.q-a.q).slice(0,26);
+ const L=g.players.map(p=>({p,q:k==='s'?p.s[line]:k==='a'?p.o||p.a:p[k]})).sort((a,b)=>b.q-a.q).slice(0,26);
  for(const{p,q}of L){const r=el('tr'),n=el('td','',p.n);n.append(el('small',p.last?'':'warn',p.t+(p.last?'':' · naposledy nehral')));
   const h=k==='s'?p.hs[line]:p.h['gap'.indexOf(k)];r.append(n,el('td','',`${h}/${p.gp}`),el('td','hit',need(q)),el('td','hit',need(1-q)));tb.append(r)}}
 const hit=x=>{const v=R[x.date]?.[x.name];if(!v)return R[x.date]?'nehral':null;const n=v['gaps'.indexOf(x.k)];return(n>x.line)===x.over};

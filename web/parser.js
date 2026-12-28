@@ -84,7 +84,7 @@ const NHL = (() => {
         const io = 1 / q.o, iu = 1 / q.u, book = io / (io + iu), marg = io + iu - 1;
         const val = p => {
           const pNew = q.k === 's' ? p.s[q.line.toFixed(1)] : p[q.k], pOld = q.k === 'a' && p.o ? p.o : null;
-          return { p, pNew, pOld, q: pNew };          // rozhoduje nový model, starý sa len zobrazuje
+          return { p, pNew, pOld, q: pOld ?? pNew };   // asistencie: rozhoduje starý model, nový sa len zobrazuje
         };
         const v = m.map(val).filter(z => z.pNew != null).sort((a, b) => Math.abs(a.q - book) - Math.abs(b.q - book))[0];
         if (!v || marg < 0 || marg > 0.2 || Math.abs(v.q - book) > 0.25) continue;
